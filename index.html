@@ -1,1 +1,451 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>סימולטור LEAPS מול מניות (Stock Replacement Strategy)</title>
+  <style>
+    :root {
+      --bg-main: #0b0f19;
+      --card-bg: #151c2e;
+      --card-inner: #0f1523;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --border: #232f48;
+    }
 
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      padding: 24px 16px;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 960px;
+      background-color: var(--card-bg);
+      border-radius: 16px;
+      padding: 30px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+      border: 1px solid var(--border);
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      color: var(--accent);
+      text-align: center;
+      margin-bottom: 6px;
+    }
+
+    p.subtitle {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 24px;
+    }
+
+    .grid-inputs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+      background: var(--card-inner);
+      padding: 20px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    label {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    input {
+      background: #090d16;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+    }
+
+    /* מדדים עיקריים */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .metric-card {
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .metric-title {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .metric-value {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    /* גרף Payoff */
+    .chart-container {
+      background: var(--card-inner);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .chart-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .chart-legend {
+      display: flex;
+      gap: 14px;
+      font-size: 0.8rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-color {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 280px;
+      display: block;
+    }
+
+    /* טבלת תרחישים */
+    .table-container {
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-inner);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: center;
+      font-size: 0.85rem;
+    }
+
+    th, td {
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: #151c2e;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .val-positive { color: var(--success); font-weight: 600; }
+    .val-negative { color: var(--danger); font-weight: 600; }
+    .highlight-row { background: rgba(56, 189, 248, 0.06); }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1>סימולטור LEAPS מול מניות</h1>
+    <p class="subtitle">השוואת רכישת 100 מניות לעומת אופציית Deep ITM Call ארוכת טווח</p>
+
+    <!-- שדות קלט -->
+    <div class="grid-inputs">
+      <div class="input-group">
+        <label for="stockPrice">מחיר מניה נוכחי ($)</label>
+        <input type="number" id="stockPrice" value="200" step="1" oninput="runSimulation()">
+      </div>
+
+      <div class="input-group">
+        <label for="strikePrice">Strike אופציית LEAPS ($)</label>
+        <input type="number" id="strikePrice" value="150" step="1" oninput="runSimulation()">
+      </div>
+
+      <div class="input-group">
+        <label for="optionPremium">פרמיית האופציה ($ לחוזה = מחיר × 100)</label>
+        <input type="number" id="optionPremium" value="65" step="0.5" oninput="runSimulation()">
+      </div>
+
+      <div class="input-group">
+        <label for="daysToExpiry">ימים לפקיעה (DTE)</label>
+        <input type="number" id="daysToExpiry" value="500" step="10" oninput="runSimulation()">
+      </div>
+
+      <div class="input-group">
+        <label for="cashYield">ריבית שנתית על מזומן פנוי (%)</label>
+        <input type="number" id="cashYield" value="4.5" step="0.1" oninput="runSimulation()">
+      </div>
+    </div>
+
+    <!-- כרטיסי מדדים עיקריים -->
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-title">הון פנוי שמשתחרר</div>
+        <div class="metric-value" id="capitalFreed">$13,500</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-title">פרמיית זמן שחוקה (Extrinsic)</div>
+        <div class="metric-value" id="extrinsicValue">$1,500 (7.5%)</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-title">נקודת איזון בפקיעה (Break-even)</div>
+        <div class="metric-value" id="breakEvenPrice">$215.00 (+7.5%)</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-title">מינוף הון אפקטיבי (Gearing)</div>
+        <div class="metric-value" id="leverageRatio">3.08x</div>
+      </div>
+    </div>
+
+    <!-- גרף השוואה -->
+    <div class="chart-container">
+      <div class="chart-header">
+        <div class="chart-title">פרופיל רווח / הפסד בפקיעה ($)</div>
+        <div class="chart-legend">
+          <div class="legend-item">
+            <div class="legend-color" style="background: #94a3b8;"></div>
+            <span>החזקת 100 מניות</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-color" style="background: #38bdf8;"></div>
+            <span>חוזה LEAPS (כולל תשואת מזומן)</span>
+          </div>
+        </div>
+      </div>
+      <canvas id="payoffCanvas"></canvas>
+    </div>
+
+    <!-- טבלת תרחישים -->
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>שינוי במניה</th>
+            <th>מחיר מניה בפקיעה</th>
+            <th>רווח/הפסד מניות (100)</th>
+            <th>תשואת מניות</th>
+            <th>רווח/הפסד LEAPS</th>
+            <th>תשואת LEAPS</th>
+            <th>הפרש כספי (LEAPS מול מניות)</th>
+          </tr>
+        </thead>
+        <tbody id="scenarioTableBody">
+          <!-- מוזן דינמית -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    function runSimulation() {
+      const S = parseFloat(document.getElementById('stockPrice').value) || 0;
+      const K = parseFloat(document.getElementById('strikePrice').value) || 0;
+      const P = parseFloat(document.getElementById('optionPremium').value) || 0;
+      const DTE = parseFloat(document.getElementById('daysToExpiry').value) || 0;
+      const r = (parseFloat(document.getElementById('cashYield').value) || 0) / 100;
+
+      if (S <= 0 || K <= 0 || P <= 0) return;
+
+      const stockCost = S * 100;
+      const optionCost = P * 100;
+      const capitalSaved = stockCost - optionCost;
+
+      // רווח מריבית על המזומן הפנוי שנשאר
+      const interestEarned = capitalSaved * r * (DTE / 365);
+
+      // ערך פנימי וחיצוני
+      const intrinsicValue = Math.max(0, S - K) * 100;
+      const extrinsicValue = Math.max(0, optionCost - intrinsicValue);
+      const extrinsicPct = (extrinsicValue / stockCost) * 100;
+
+      // Break-even
+      const bePrice = K + P - (interestEarned / 100);
+      const bePct = ((bePrice - S) / S) * 100;
+
+      // Leverage
+      const leverage = stockCost / optionCost;
+
+      // עדכון מדדים
+      document.getElementById('capitalFreed').textContent = `$${capitalSaved.toLocaleString('en-US', {maximumFractionDigits: 0})}`;
+      document.getElementById('extrinsicValue').textContent = `$${extrinsicValue.toLocaleString('en-US', {maximumFractionDigits: 0})} (${extrinsicPct.toFixed(1)}%)`;
+      document.getElementById('breakEvenPrice').textContent = `$${bePrice.toFixed(2)} (${bePct >= 0 ? '+' : ''}${bePct.toFixed(1)}%)`;
+      document.getElementById('leverageRatio').textContent = `${leverage.toFixed(2)}x`;
+
+      // יצירת תרחישים
+      const scenarios = [-50, -30, -20, -10, 0, 10, 20, 30, 50, 75, 100];
+      const tbody = document.getElementById('scenarioTableBody');
+      tbody.innerHTML = '';
+
+      const chartPoints = [];
+
+      scenarios.forEach(pct => {
+        const futurePrice = S * (1 + pct / 100);
+        const stockPnL = (futurePrice - S) * 100;
+        const stockReturn = (stockPnL / stockCost) * 100;
+
+        const optionValueAtExp = Math.max(0, futurePrice - K) * 100;
+        const optionPnL = optionValueAtExp - optionCost + interestEarned;
+        const optionReturn = (optionPnL / optionCost) * 100;
+
+        const diff = optionPnL - stockPnL;
+
+        const tr = document.createElement('tr');
+        if (pct === 0) tr.className = 'highlight-row';
+
+        tr.innerHTML = `
+          <td>${pct >= 0 ? '+' : ''}${pct}%</td>
+          <td>$${futurePrice.toFixed(2)}</td>
+          <td class="${stockPnL >= 0 ? 'val-positive' : 'val-negative'}">$${stockPnL.toLocaleString('en-US', {maximumFractionDigits: 0})}</td>
+          <td class="${stockReturn >= 0 ? 'val-positive' : 'val-negative'}">${stockReturn.toFixed(1)}%</td>
+          <td class="${optionPnL >= 0 ? 'val-positive' : 'val-negative'}">$${optionPnL.toLocaleString('en-US', {maximumFractionDigits: 0})}</td>
+          <td class="${optionReturn >= 0 ? 'val-positive' : 'val-negative'}">${optionReturn.toFixed(1)}%</td>
+          <td class="${diff >= 0 ? 'val-positive' : 'val-negative'}">$${diff.toLocaleString('en-US', {maximumFractionDigits: 0})}</td>
+        `;
+        tbody.appendChild(tr);
+
+        chartPoints.push({ price: futurePrice, stockPnL, optionPnL });
+      });
+
+      drawChart(chartPoints, S);
+    }
+
+    function drawChart(points, currentS) {
+      const canvas = document.getElementById('payoffCanvas');
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      
+      canvas.width = canvas.parentElement.clientWidth * dpr;
+      canvas.height = 280 * dpr;
+      ctx.scale(dpr, dpr);
+
+      const W = canvas.parentElement.clientWidth;
+      const H = 280;
+      const pad = 45;
+
+      ctx.clearRect(0, 0, W, H);
+
+      const minPrice = points[0].price;
+      const maxPrice = points[points.length - 1].price;
+      
+      let minPnL = Math.min(...points.map(p => Math.min(p.stockPnL, p.optionPnL)));
+      let maxPnL = Math.max(...points.map(p => Math.max(p.stockPnL, p.optionPnL)));
+
+      const getX = p => pad + ((p - minPrice) / (maxPrice - minPrice)) * (W - pad * 2);
+      const getY = v => H - pad - ((v - minPnL) / (maxPnL - minPnL)) * (H - pad * 2);
+
+      // קו אפס (Break-even)
+      const zeroY = getY(0);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(pad, zeroY);
+      ctx.lineTo(W - pad, zeroY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // גרף מניות
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      points.forEach((pt, i) => {
+        const x = getX(pt.price);
+        const y = getY(pt.stockPnL);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // גרף LEAPS
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      points.forEach((pt, i) => {
+        const x = getX(pt.price);
+        const y = getY(pt.optionPnL);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // סימון מחיר נוכחי
+      const curX = getX(currentS);
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.4)';
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      ctx.moveTo(curX, pad);
+      ctx.lineTo(curX, H - pad);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    window.addEventListener('resize', runSimulation);
+    runSimulation();
+  </script>
+</body>
+</html>
